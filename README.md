@@ -22,27 +22,87 @@ circulation action updates inventory and member records inside a database transa
 | 11 | Audit trail | Who/when/what with previous and new values for books, copies, members, fines, payments, settings, users, roles; checkout/return/payment/adjustment events. Append-only. |
 | 12 | Configuration | Library information, loan policy, fine policy, reservation periods, alert thresholds, numbering prefixes, receipt/report format, membership types, categories, locations/shelves, authors, publishers, users, roles. |
 
-## Requirements
+## How to run it on your computer
 
-* PHP 8.3+ with `pdo_mysql`, `mbstring`, `gd`, `intl`, `zip`, `xml`
-* Composer 2
-* MySQL 8.0+ or MariaDB 10.6+ (generated columns and `DATE_FORMAT` are used; SQLite is not supported)
+### 1. Install the prerequisites
 
-## Installation
+| Tool | Version | How to get it |
+|------|---------|---------------|
+| PHP | 8.3 or newer, with `pdo_mysql`, `mbstring`, `gd`, `intl`, `zip`, `xml` | Windows / macOS / Linux: the one-line installer at <https://php.new> (also installs Composer). Or Laragon / XAMPP on Windows, `brew install php` on macOS. |
+| Composer | 2.x | Included with php.new, or <https://getcomposer.org> |
+| MySQL | 8.0+ (or MariaDB 10.6+) | XAMPP / Laragon, MySQL Installer, `brew install mysql`, or `sudo apt install mysql-server` |
+| Git | any | <https://git-scm.com> |
+
+Node.js is **not** required: there is no front-end build step. SQLite is not supported.
+
+Check them: `php -v`, `composer -V`, `mysql --version`.
+
+### 2. Get the code and install packages
 
 ```bash
-git clone <this repository> lms && cd lms
+git clone https://github.com/yunamajimboo/library-management-system.git
+cd library-management-system
 composer install
-cp .env.example .env
-php artisan key:generate
-# create the database, then set DB_* (and LMS_ADMIN_PASSWORD) in .env
-php artisan migrate --seed          # tables + roles, settings, membership types, categories, shelves, admin user
-php artisan storage:link            # book cover uploads
-php artisan serve                   # http://127.0.0.1:8000
 ```
 
-Sign in as **admin** with the password from `LMS_ADMIN_PASSWORD` (defaults to `password` if not set – change it
-under the ⚙ icon right away).
+### 3. Create the database
+
+```sql
+-- in the MySQL client (mysql -u root -p) or phpMyAdmin
+CREATE DATABASE lms CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'lms'@'localhost' IDENTIFIED BY 'choose-a-password';
+GRANT ALL ON lms.* TO 'lms'@'localhost';
+```
+
+(With XAMPP/Laragon you can simply use the `root` user and its password.)
+
+### 4. Configure the app
+
+```bash
+cp .env.example .env          # Windows cmd: copy .env.example .env
+php artisan key:generate
+```
+
+Open `.env` and set:
+
+```
+DB_DATABASE=lms
+DB_USERNAME=lms
+DB_PASSWORD=choose-a-password
+LMS_ADMIN_PASSWORD=your-admin-password
+```
+
+### 5. Create the tables and starting data
+
+```bash
+php artisan migrate --seed                   # tables, roles, settings, membership types, categories, shelves, admin user
+php artisan db:seed --class=DemoSeeder       # optional: sample books, members and a year of transactions
+php artisan storage:link                     # lets uploaded book covers display
+```
+
+### 6. Start it
+
+```bash
+php artisan serve
+```
+
+Open <http://127.0.0.1:8000> and sign in:
+
+| Username | Password | Role |
+|----------|----------|------|
+| `admin` | the `LMS_ADMIN_PASSWORD` you set (`password` if you left it out) | Administrator |
+| `librarian`, `assistant`, `management` | `password` (only if you ran the DemoSeeder) | one per role |
+
+Change passwords under the ⚙ icon at the top right.
+
+To start over with a clean database: `php artisan migrate:fresh --seed`.
+
+### Troubleshooting
+
+* **"could not find driver"**: enable `extension=pdo_mysql` in your `php.ini`.
+* **"Access denied for user"**: the `DB_USERNAME` / `DB_PASSWORD` in `.env` don't match MySQL.
+* **Blank page or 500 error**: set `APP_DEBUG=true` in `.env` and look at `storage/logs/laravel.log`.
+* **Port 8000 in use**: `php artisan serve --port=8080`.
 
 ### Sample data (optional)
 
